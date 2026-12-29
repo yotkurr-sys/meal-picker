@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#faf6f0" id="themeColorMeta">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="今天吃什么">
+  <meta name="format-detection" content="telephone=no">
+  <title>今天吃什么 · 三餐随机选饭</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./images/icons/favicon-64.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body data-meal="lunch">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🍚</div>
+        <div>
+          <h1 class="brand-title">今天吃什么</h1>
+          <p class="brand-subtitle">三餐分开选 · 按菜自定义防腻天数 · 治愈系卡通美食图</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="date-nav" role="group" aria-label="选择日期">
+          <button type="button" class="date-step-btn" id="prevDateBtn" aria-label="前一天" title="前一天">‹</button>
+          <div class="date-display-wrap">
+            <span class="date-label-btn" aria-hidden="true">
+              <span id="dateLabelText">12月28日</span>
+              <span class="date-weekday" id="dateWeekdayText">今天</span>
+            </span>
+            <input type="date" id="dateInput" class="date-native-input" aria-label="选择用餐日期">
+          </div>
+          <button type="button" class="date-step-btn" id="nextDateBtn" aria-label="后一天" title="后一天">›</button>
+        </div>
+
+        <button type="button" class="pill-btn pill-btn-accent" id="todayBtn" hidden>回到今天</button>
+        <button type="button" class="pill-btn" id="imageSettingsBtn">✨ 生图设置</button>
+
+        <div class="header-menu-wrap">
+          <button type="button" class="pill-btn" id="dataMenuBtn" aria-haspopup="menu">备份 / 恢复</button>
+          <div class="data-popover" id="dataPopover" role="menu" hidden>
+            <button type="button" class="popover-item" id="exportBtn" role="menuitem">📤 导出 JSON 备份</button>
+            <button type="button" class="popover-item" id="importBtn" role="menuitem">📥 导入 JSON 备份</button>
+          </div>
+          <input type="file" id="importFileInput" accept=".json,application/json,text/plain" hidden>
+        </div>
+      </div>
+    </header>
+
+    <nav class="meal-strip" id="mealStrip" aria-label="选择餐次"></nav>
+
+    <main class="workspace">
+      <section class="card picker-card" aria-label="随机选饭">
+        <div class="picker-header">
+          <span class="picker-slot-badge" id="pickerSlotBadge">☀️ 12月28日 · 午餐</span>
+          <div class="picker-stats" id="pickerStats"></div>
+        </div>
+
+        <div class="dish-stage" id="dishStage">
+          <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+          <div class="stage-photo-box" id="stagePhotoBox" hidden>
+            <img id="stagePhotoImg" class="stage-photo-img" alt="">
+            <div class="stage-photo-loading" id="stagePhotoLoading" hidden>
+              <div class="photo-shimmer" aria-hidden="true"></div>
+              <span class="photo-loading-text" id="stagePhotoLoadingText">✨ 正在绘制卡通美食图…</span>
+            </div>
+            <span class="stage-photo-source" id="stagePhotoSource">🎨 卡通手绘</span>
+            <div class="stage-photo-overlay-actions">
+              <button type="button" class="photo-overlay-btn" id="stageRegenPhotoBtn" title="填写外观特征并重新生成卡通图">🔄 描述重画</button>
+              <button type="button" class="photo-overlay-btn" id="stageEditPhotoBtn" title="更换或上传图片">🖼️ 换图</button>
+            </div>
+          </div>
+
+          <div class="stage-photo-status" id="stagePhotoStatus" hidden>
+            <span id="stagePhotoStatusText"></span>
+            <button type="button" class="status-link-btn" id="stageOpenKeyBtn" hidden>配置 Nano Banana 3 Key 免等待</button>
+          </div>
+
+          <div class="stage-desc-panel" id="stageDescPanel" hidden>
+            <div class="desc-header-row">
+              <label for="stageDescInput" class="desc-label">📝 生图前形容外观或特征（选填，画得更像）</label>
+              <span class="desc-count" id="stageDescCount">0/200</span>
+            </div>
+            <textarea
+              id="stageDescInput"
+              class="desc-textarea"
+              maxlength="200"
+              rows="2"
+              placeholder="例如：红油汤底配宽粉、牛肉片、白萝卜和翠绿香菜，装在白瓷碗里…"
+            ></textarea>
+            <div class="desc-chips" id="stageDescChips">
+              <button type="button" class="desc-chip" data-chip="白瓷圆碗">白瓷圆碗</button>
+              <button type="button" class="desc-chip" data-chip="热气腾腾">热气腾腾</button>
+              <button type="button" class="desc-chip" data-chip="金黄酥脆">金黄酥脆</button>
+              <button type="button" class="desc-chip" data-chip="色泽红亮">色泽红亮</button>
+              <button type="button" class="desc-chip" data-chip="撒葱花">撒葱花</button>
+              <button type="button" class="desc-chip" data-chip="盖在饭上">盖在饭上</button>
+            </div>
+            <div class="stage-desc-actions">
+              <button type="button" class="text-btn" id="stageDescCancelBtn">收起</button>
+              <div class="stage-desc-btns-right">
+                <button type="button" class="btn-secondary-sm" id="stageDescSaveBtn">仅保存</button>
+                <button type="button" class="btn-primary-modal" id="stageDescGenBtn">✨ 生成卡通图</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-eyebrow" id="stageEyebrow">午间能量补给站</div>
+          <h2 class="stage-dish-name is-placeholder" id="stageDishName">点击下方按钮随机选饭</h2>
+          <p class="stage-note" id="stageNote"></p>
+
+          <div class="stage-meta-actions" id="stageMetaActions" hidden>
+            <button type="button" class="stage-cd-pill" id="stageCooldownBtn">⏱ 本菜冷却 3 天 ✎</button>
+            <button type="button" class="stage-desc-pill" id="stageDescBtn">📝 添加外观描述</button>
+          </div>
+
+          <div class="stage-inline-actions" id="stageInlineActions"></div>
+        </div>
+
+        <div class="picker-actions">
+          <button type="button" class="primary-draw-btn" id="drawBtn">🎲 开始随机选饭</button>
+          <p class="reroll-tip" id="rerollTip" hidden></p>
+          <div class="picker-sub-actions">
+            <span class="shortcut-hint">按 <kbd>空格键</kbd> 也能快速抽取</span>
+          </div>
+        </div>
+
+        <div class="cooldown-rule-strip">
+          <span aria-hidden="true">🛡️</span>
+          <span>防腻规则：每道菜可单独设置不重复天数（默认 3 天，设为 0 天即不限），抽中后在对应天数内跨三餐不重样。</span>
+        </div>
+      </section>
+
+      <div class="side-column">
+        <section class="card" aria-label="菜单管理">
+          <div class="card-header">
+            <h2 class="card-title" id="menuTitle">☀️ 午餐菜单</h2>
+            <span class="card-meta" id="menuMeta"></span>
+          </div>
+
+          <form class="add-dish-form" id="addDishForm">
+            <label for="singleDishInput" class="sr-only">输入菜名</label>
+            <input
+              type="text"
+              id="singleDishInput"
+              class="text-input"
+              maxlength="240"
+              placeholder="输入饭名（逗号/顿号可加多道）"
+              enterkeyhint="done"
+              autocomplete="off"
+            >
+            <button type="submit" class="btn-primary-sm">添加</button>
+          </form>
+
+          <div class="add-hint-row">
+            <label class="new-cd-picker" for="newDishCooldownSelect">
+              <span>新菜冷却</span>
+              <select id="newDishCooldownSelect" class="cd-select" aria-label="新菜默认不重复天数">
+                <option value="0">0天 (不限)</option>
+                <option value="1">1天</option>
+                <option value="2">2天</option>
+                <option value="3" selected>3天</option>
+                <option value="5">5天</option>
+                <option value="7">7天</option>
+                <option value="14">14天</option>
+              </select>
+            </label>
+            <div class="hint-toggle-group">
+              <button type="button" class="text-btn" id="toggleNewDescBtn">📝 外观特征</button>
+              <button type="button" class="text-btn" id="toggleBatchBtn">批量输入</button>
+            </div>
+          </div>
+
+          <div class="new-desc-panel" id="newDishDescPanel" hidden>
+            <label for="newDishDescInput" class="sr-only">新菜外观或特征描述</label>
+            <input
+              type="text"
+              id="newDishDescInput"
+              class="text-input new-desc-input"
+              maxlength="200"
+              placeholder="选填：形容这道菜的样子、食材、颜色或餐具（添加单道菜时附带）"
+              enterkeyhint="done"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="batch-panel" id="batchPanel" hidden>
+            <label for="batchDishInput" class="sr-only">批量输入菜名</label>
+            <textarea
+              id="batchDishInput"
+              class="batch-textarea"
+              placeholder="一行一道菜，或用逗号 / 顿号 / 分号分隔，系统会自动去重…"
+            ></textarea>
+            <div class="batch-actions">
+              <button type="button" class="btn-secondary-sm" id="batchCancelBtn">取消</button>
+              <button type="button" class="btn-primary-sm" style="padding: 6px 14px;" id="batchSubmitBtn">批量添加</button>
+            </div>
+          </div>
+
+          <div class="filter-bar" id="filterBar" role="tablist" aria-label="筛选菜品">
+            <button type="button" class="filter-btn is-active" data-filter="all">全部</button>
+            <button type="button" class="filter-btn" data-filter="eligible">可选</button>
+            <button type="button" class="filter-btn" data-filter="blocked">冷却中</button>
+          </div>
+
+          <ul class="dish-list" id="dishList"></ul>
+
+          <div class="menu-footer">
+            <div class="footer-group">
+              <div class="copy-menu-wrap">
+                <button type="button" class="text-btn" id="copyMenuBtn">📋 从其他餐次复制</button>
+                <div class="copy-popover" id="copyPopover" hidden></div>
+              </div>
+              <button type="button" class="text-btn" id="restoreDefaultBtn">恢复示例</button>
+            </div>
+            <button type="button" class="text-btn is-danger" id="clearMealBtn">清空本餐</button>
+          </div>
+        </section>
+
+        <section class="card" aria-label="近期选饭记录">
+          <div class="card-header">
+            <h2 class="card-title">🗓️ 近期选饭记录</h2>
+            <span class="card-meta" id="historyMeta"></span>
+          </div>
+          <div class="history-groups" id="historyGroups"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Generic Confirm Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-box">
+      <h3 class="modal-title" id="modalTitle">确认操作</h3>
+      <p class="modal-desc" id="modalDesc"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" id="modalCancelBtn">取消</button>
+        <button type="button" class="btn-danger-sm" id="modalConfirmBtn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Per-Dish Cooldown Modal -->
+  <div class="modal-backdrop" id="cooldownModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cooldownModalTitle" hidden>
+    <div class="modal-box">
+      <h3 class="modal-title" id="cooldownModalTitle">设置不重复天数</h3>
+      <p class="modal-subtitle" id="cooldownModalDishName"></p>
+
+      <div class="cd-preset-grid" id="cooldownPresetGrid">
+        <button type="button" class="cd-preset-chip" data-days="0">0天（不限）</button>
+        <button type="button" class="cd-preset-chip" data-days="1">1天</button>
+        <button type="button" class="cd-preset-chip" data-days="2">2天</button>
+        <button type="button" class="cd-preset-chip" data-days="3">3天</button>
+        <button type="button" class="cd-preset-chip" data-days="5">5天</button>
+        <button type="button" class="cd-preset-chip" data-days="7">7天</button>
+        <button type="button" class="cd-preset-chip" data-days="14">14天</button>
+      </div>
+
+      <div class="cd-stepper-row">
+        <span class="cd-stepper-label">自定义天数</span>
+        <div class="cd-stepper">
+          <button type="button" class="cd-step-btn" id="cooldownDecBtn" aria-label="减少一天">−</button>
+          <input type="number" id="cooldownDaysInput" class="cd-number-input" min="0" max="365" step="1" inputmode="numeric" pattern="[0-9]*" aria-label="不重复天数">
+          <button type="button" class="cd-step-btn" id="cooldownIncBtn" aria-label="增加一天">+</button>
+        </div>
+        <span class="cd-unit">天</span>
+      </div>
+
+      <p class="cd-preview-text" id="cooldownPreviewText"></p>
+      <p class="cd-sync-hint">💡 若其他餐次也有同名菜品，将自动同步更新冷却天数。</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" id="cooldownCancelBtn">取消</button>
+        <button type="button" class="btn-primary-modal" id="cooldownSaveBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dish Photo Modal -->
+  <div class="modal-backdrop" id="photoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle" hidden>
+    <div class="modal-box modal-box-wide">
+      <div class="modal-head-row">
+        <div>
+          <h3 class="modal-title" id="photoModalTitle">卡通菜品配图</h3>
+          <p class="modal-subtitle" id="photoModalDishName"></p>
+        </div>
+        <span class="modal-source-pill" id="photoModalSourceBadge">🎨 卡通手绘</span>
+      </div>
+
+      <div class="photo-modal-preview">
+        <img id="photoModalImg" class="stage-photo-img" alt="">
+        <div class="stage-photo-loading" id="photoModalLoading" hidden>
+          <div class="photo-shimmer" aria-hidden="true"></div>
+          <span class="photo-loading-text" id="photoModalLoadingText">正在绘制卡通图片…</span>
+        </div>
+      </div>
+
+      <p class="photo-modal-status" id="photoModalStatus" hidden></p>
+
+      <div class="photo-desc-block">
+        <div class="desc-header-row">
+          <label for="photoDescInput" class="desc-label">📝 形容食品的样子或特征（生图前填写，画得更像）</label>
+          <span class="desc-count" id="photoDescCount">0/200</span>
+        </div>
+        <textarea
+          id="photoDescInput"
+          class="desc-textarea"
+          maxlength="200"
+          rows="2"
+          placeholder="例如：金黄酥脆的煎饼折成方形，夹着生菜、脆饼和刷酱鸡蛋，撒白芝麻和葱花…"
+        ></textarea>
+        <div class="desc-chips" id="photoDescChips">
+          <button type="button" class="desc-chip" data-chip="白瓷圆碗">白瓷圆碗</button>
+          <button type="button" class="desc-chip" data-chip="热气腾腾">热气腾腾</button>
+          <button type="button" class="desc-chip" data-chip="金黄酥脆">金黄酥脆</button>
+          <button type="button" class="desc-chip" data-chip="色泽红亮">色泽红亮</button>
+          <button type="button" class="desc-chip" data-chip="撒葱花">撒葱花</button>
+          <button type="button" class="desc-chip" data-chip="盖在饭上">盖在饭上</button>
+        </div>
+        <div class="photo-desc-footer">
+          <span class="desc-hint">描述会自动记住，点下方生成时按描述绘制</span>
+          <div class="photo-desc-btns">
+            <button type="button" class="text-btn is-danger" id="photoDescClearBtn" hidden>清空</button>
+            <button type="button" class="btn-secondary-sm" id="photoDescSaveBtn">仅保存描述</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="photo-action-grid">
+        <button type="button" class="btn-primary-modal" id="photoAiGenBtn">✨ AI 生成卡通图 / 换一张</button>
+        <button type="button" class="btn-secondary-sm" id="photoUploadBtn">📁 上传本地图片</button>
+      </div>
+      <input type="file" id="photoFileInput" accept="image/*" hidden>
+
+      <div class="photo-paste-hint">支持在弹窗打开时直接按 <kbd>Ctrl+V</kbd> 粘贴图片，会自动压缩并永久缓存到本地。</div>
+      <div class="photo-mobile-hint">📱 点击「上传本地图片」可直接从 iPhone 相册选图或拍照，自动压缩并永久缓存到本地。</div>
+
+      <form class="photo-url-form" id="photoUrlForm">
+        <label for="photoUrlInput" class="sr-only">输入图片网址</label>
+        <input type="url" id="photoUrlInput" class="text-input" enterkeyhint="go" placeholder="也可粘贴卡通图片链接 https://...">
+        <button type="submit" class="btn-secondary-sm">使用链接</button>
+      </form>
+
+      <div class="modal-actions modal-actions-split">
+        <button type="button" class="text-btn is-danger" id="photoResetBtn">🎨 恢复默认卡通图</button>
+        <button type="button" class="btn-secondary-sm" id="photoCloseBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Image Settings Modal -->
+  <div class="modal-backdrop" id="imageSettingsBackdrop" role="dialog" aria-modal="true" aria-labelledby="imageSettingsTitle" hidden>
+    <div class="modal-box modal-box-wide">
+      <h3 class="modal-title" id="imageSettingsTitle">✨ 卡通生图设置</h3>
+      <p class="modal-subtitle">已内置 12 道 Nano Banana 3 治愈系手绘卡通插画；其余菜品及新输入的菜名将按卡通手绘风在线生成并永久缓存。</p>
+
+      <div class="form-field">
+        <label class="field-label" for="imgProviderSelect">新菜生图引擎</label>
+        <select id="imgProviderSelect" class="field-select">
+          <option value="pollinations_free">Pollinations 免费卡通生图（免 Key，开箱即用）</option>
+          <option value="gemini">Google Gemini Nano Banana 3（中餐卡通最准，推荐填 Key）</option>
+          <option value="pollinations_key">Pollinations 专属 Key（卡通生图无冷却）</option>
+          <option value="openai_compat">OpenAI 兼容接口（如 SiliconFlow Kolors）</option>
+        </select>
+      </div>
+
+      <div class="provider-panel" data-provider-panel="pollinations_free">
+        <p class="provider-note">内置 12 道默认菜已直接附带 Nano Banana 3 手绘卡通插画，秒开无需联网；其余菜品与你新增的自定义菜品会先展示同款手绘卡通插画，并自动走免费通道在线生成卡通图（公共节点约 45 秒/张，限流时自动倒计时重试，生成一次后永久缓存）。</p>
+      </div>
+
+      <div class="provider-panel" data-provider-panel="gemini" hidden>
+        <div class="form-field">
+          <label class="field-label" for="geminiKeyInput">Gemini API Key</label>
+          <div class="secret-input-row">
+            <input type="password" id="geminiKeyInput" class="text-input" placeholder="AQ.... 或 AIza..." autocomplete="off">
+            <button type="button" class="btn-secondary-sm secret-toggle-btn" data-target="geminiKeyInput">显示</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="geminiModelInput">模型名称</label>
+          <input type="text" id="geminiModelInput" class="text-input" list="geminiModelSuggestions" value="gemini-nano-banana-3">
+          <datalist id="geminiModelSuggestions">
+            <option value="gemini-nano-banana-3"></option>
+            <option value="gemini-nano-banana-2.1"></option>
+            <option value="gemini-3.1-flash-image"></option>
+            <option value="gemini-2.5-flash-image"></option>
+          </datalist>
+        </div>
+      </div>
+
+      <div class="provider-panel" data-provider-panel="pollinations_key" hidden>
+        <div class="form-field">
+          <label class="field-label" for="pollKeyInput">Pollinations API Key</label>
+          <div class="secret-input-row">
+            <input type="password" id="pollKeyInput" class="text-input" placeholder="sk_..." autocomplete="off">
+            <button type="button" class="btn-secondary-sm secret-toggle-btn" data-target="pollKeyInput">显示</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="pollModelInput">模型名称</label>
+          <input type="text" id="pollModelInput" class="text-input" value="flux" placeholder="flux">
+        </div>
+      </div>
+
+      <div class="provider-panel" data-provider-panel="openai_compat" hidden>
+        <div class="form-field">
+          <label class="field-label" for="openaiBaseUrlInput">接口 Base URL</label>
+          <input type="url" id="openaiBaseUrlInput" class="text-input" placeholder="https://api.siliconflow.cn/v1">
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="openaiKeyInput">API Key</label>
+          <div class="secret-input-row">
+            <input type="password" id="openaiKeyInput" class="text-input" placeholder="sk-..." autocomplete="off">
+            <button type="button" class="btn-secondary-sm secret-toggle-btn" data-target="openaiKeyInput">显示</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="openaiModelInput">模型名称</label>
+          <input type="text" id="openaiModelInput" class="text-input" placeholder="Kwai-Kolors/Kolors">
+        </div>
+      </div>
+
+      <div class="checkbox-stack">
+        <label class="checkbox-row">
+          <input type="checkbox" id="imgAutoGenCheckbox">
+          <span>抽中自定义新菜且暂无卡通图时，自动在线生成</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="imgPromptBeforeGenCheckbox">
+          <span>无外观描述时先弹出特征输入框（避免仅按菜名盲生图）</span>
+        </label>
+      </div>
+
+      <div class="cache-info-bar">
+        <span id="cacheCountText">已缓存 0 张自定义生成图片</span>
+        <button type="button" class="text-btn is-danger" id="clearImageCacheBtn">清空缓存</button>
+      </div>
+      <p class="cd-sync-hint">🔒 API Key 仅保存在本机浏览器中，导出菜单 JSON 备份时不会包含任何密钥。</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" id="imgSettingsCancelBtn">取消</button>
+        <button type="button" class="btn-primary-modal" id="imgSettingsSaveBtn">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/images.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
