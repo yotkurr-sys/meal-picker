@@ -66,10 +66,23 @@
       todayBtn: document.getElementById('todayBtn'),
       imageSettingsBtn: document.getElementById('imageSettingsBtn'),
       dataMenuBtn: document.getElementById('dataMenuBtn'),
-      dataPopover: document.getElementById('dataPopover'),
       exportBtn: document.getElementById('exportBtn'),
       importBtn: document.getElementById('importBtn'),
       importFileInput: document.getElementById('importFileInput'),
+      // Sync / Share modal
+      syncModalBackdrop: document.getElementById('syncModalBackdrop'),
+      syncModalSummary: document.getElementById('syncModalSummary'),
+      syncModalStatus: document.getElementById('syncModalStatus'),
+      syncUrlHint: document.getElementById('syncUrlHint'),
+      syncUrlInput: document.getElementById('syncUrlInput'),
+      copyFullSyncBtn: document.getElementById('copyFullSyncBtn'),
+      copyMenuSyncBtn: document.getElementById('copyMenuSyncBtn'),
+      nativeShareSyncBtn: document.getElementById('nativeShareSyncBtn'),
+      syncPasteInput: document.getElementById('syncPasteInput'),
+      syncReplaceBtn: document.getElementById('syncReplaceBtn'),
+      syncMergeBtn: document.getElementById('syncMergeBtn'),
+      copyJsonTextBtn: document.getElementById('copyJsonTextBtn'),
+      syncCloseBtn: document.getElementById('syncCloseBtn'),
       mealStrip: document.getElementById('mealStrip'),
       pickerSlotBadge: document.getElementById('pickerSlotBadge'),
       pickerStats: document.getElementById('pickerStats'),
@@ -182,7 +195,8 @@
     return !el.modalBackdrop.hidden ||
       !el.cooldownModalBackdrop.hidden ||
       !el.photoModalBackdrop.hidden ||
-      !el.imageSettingsBackdrop.hidden;
+      !el.imageSettingsBackdrop.hidden ||
+      (el.syncModalBackdrop && !el.syncModalBackdrop.hidden);
   }
 
   function showToast(message, type) {
@@ -1189,7 +1203,6 @@
   }
 
   function renderAll() {
-    el.dataPopover.hidden = !ui.dataMenuOpen;
     el.batchPanel.hidden = !ui.batchOpen;
     el.toggleBatchBtn.textContent = ui.batchOpen ? '收起批量输入' : '批量输入';
     el.newDishDescPanel.hidden = !ui.newDescOpen;
@@ -1572,6 +1585,151 @@
     }
   }
 
+  /* ===== Import / Share & Cross-Device Sync Modal ===== */
+  function setSyncModalStatus(message, type) {
+    if (!el.syncModalStatus) {
+      return;
+    }
+    if (!message) {
+      el.syncModalStatus.hidden = true;
+      el.syncModalStatus.textContent = '';
+      el.syncModalStatus.className = 'photo-modal-status';
+      return;
+    }
+    el.syncModalStatus.hidden = false;
+    el.syncModalStatus.textContent = message;
+    el.syncModalStatus.className = 'photo-modal-status' + (type ? ' is-' + type : '');
+  }
+
+  function copyTextWithFallback(text, successMsg) {
+    const fallbackCopy = function () {
+      try {
+        const prev = el.syncUrlInput.value;
+        el.syncUrlInput.value = text;
+        el.syncUrlInput.focus();
+        el.syncUrlInput.select();
+        document.execCommand('copy');
+        el.syncUrlInput.value = prev;
+        setSyncModalStatus(successMsg, 'success');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        setSyncModalStatus('自动复制受限，请长按链接框手动全选复制', 'error');
+      }
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        setSyncModalStatus(successMsg, 'success');
+        showToast(successMsg, 'success');
+      }).catch(fallbackCopy);
+      return;
+    }
+    fallbackCopy();
+  }
+
+  function refreshSyncModalUrls(includeHistory) {
+    const totalDishes = Storage.countTotalDishes(ui.state);
+    const totalHistory = ui.state.history.length;
+    el.syncModalSummary.textContent =
+      '当前本机共 ' + totalDishes + ' 道菜 · ' + totalHistory + ' 条选饭记录，可一键同步至手机或电脑。';
+    const url = Storage.encodeSyncUrl(ui.state, { includeHistory: includeHistory !== false });
+    el.syncUrlInput.value = url;
+
+    const isFileProtocol = typeof location !== 'undefined' && location.protocol === 'file:';
+    el.syncUrlHint.textContent = isFileProtocol
+      ? '当前为本地文件打开，已生成 #sync=... 同步口令，复制后粘贴到另一端下方第 2 栏即可同步（部署到 GitHub / Cloudflare Pages 后会自动生成可点击的 https:// 同步链接）。'
+      : '复制同步链接发到微信或隔空投送，在另一端浏览器打开即可同步；若使用 iPhone 桌面全屏图标（主屏幕 App），复制链接后在下方第 2 栏粘贴同步即可。';
+
+    const canNativeShare = !isFileProtocol &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function';
+    el.nativeShareSyncBtn.hidden = !canNativeShare;
+  }
+
+  function openSyncModal(prefillText, statusMessage, statusType) {
+    refreshSyncModalUrls(true);
+    el.syncPasteInput.value = prefillText || '';
+    setSyncModalStatus(statusMessage || '', statusType || '');
+    el.syncModalBackdrop.hidden = false;
+  }
+
+  function closeSyncModal() {
+    if (el.syncModalBackdrop) {
+      el.syncModalBackdrop.hidden = true;
+    }
+    setSyncModalStatus('', '');
+  }
+
+  function applyParsedSyncAndRender(parsedRes, strategy) {
+    cancelHeroAsync();
+    closeStageDescPanel();
+    ui.state = Storage.applySyncState(ui.state, parsedRes, strategy);
+    ui.editingDishId = null;
+    ui.justLanded = false;
+    persistState();
+    closeSyncModal();
+    renderAll();
+
+    if (strategy === 'merge') {
+      showToast(
+        '已合并导入（当前共 ' + Storage.countTotalDishes(ui.state) + ' 道菜、' + ui.state.history.length + ' 条记录）',
+        'success'
+      );
+    } else if (parsedRes.mode === 'menu') {
+      showToast('已同步更新三餐菜单（共 ' + parsedRes.dishCount + ' 道菜，本机历史记录已保留）', 'success');
+    } else {
+      showToast(
+        '已同步更新（共 ' + parsedRes.dishCount + ' 道菜、' + parsedRes.historyCount + ' 条选饭记录）',
+        'success'
+      );
+    }
+  }
+
+  function handlePasteSyncAction(strategy) {
+    const raw = el.syncPasteInput.value;
+    const parsed = Storage.parseSyncInput(raw);
+    if (!parsed.ok) {
+      setSyncModalStatus(parsed.error || '解析失败，请检查粘贴内容', 'error');
+      showToast(parsed.error || '解析失败', 'error');
+      return;
+    }
+    applyParsedSyncAndRender(parsed, strategy);
+  }
+
+  function consumeIncomingLocationHash() {
+    if (typeof location === 'undefined' || !location.hash) {
+      return;
+    }
+    const hash = String(location.hash);
+    if (hash.indexOf('#sync=') !== 0 || hash.length <= 6) {
+      return;
+    }
+    const parsed = Storage.parseSyncInput(hash);
+    try {
+      if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    } catch (err) {
+      // Ignore history API restrictions
+    }
+
+    if (!parsed.ok) {
+      showToast(parsed.error || '同步链接无效或已截断', 'error');
+      return;
+    }
+
+    // Fresh/default browser state auto-imports in zero clicks; customized device asks Replace vs Merge
+    if (Storage.isUntouchedDefaultState(ui.state)) {
+      applyParsedSyncAndRender(parsed, 'replace');
+      return;
+    }
+
+    const summary = '🔗 检测到同步链接（含 ' + parsed.dishCount + ' 道菜' +
+      (parsed.mode === 'menu' ? '，仅菜单' : '、' + parsed.historyCount + ' 条选饭记录') +
+      '），请选择下方「覆盖同步」或「合并导入」：';
+    openSyncModal(hash, summary, '');
+  }
+
   function bindEvents() {
     el.prevDateBtn.addEventListener('click', function () {
       if (ui.isRolling) {
@@ -1620,29 +1778,66 @@
     });
 
     el.imageSettingsBtn.addEventListener('click', function () {
-      ui.dataMenuOpen = false;
-      el.dataPopover.hidden = true;
       openImageSettingsModal();
     });
 
-    el.dataMenuBtn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      ui.dataMenuOpen = !ui.dataMenuOpen;
+    el.dataMenuBtn.addEventListener('click', function () {
       ui.copyMenuOpen = false;
-      el.dataPopover.hidden = !ui.dataMenuOpen;
       el.copyPopover.hidden = true;
+      openSyncModal('', '', '');
+    });
+
+    el.syncUrlInput.addEventListener('click', function () {
+      el.syncUrlInput.select();
+    });
+
+    el.copyFullSyncBtn.addEventListener('click', function () {
+      const fullUrl = Storage.encodeSyncUrl(ui.state, { includeHistory: true });
+      el.syncUrlInput.value = fullUrl;
+      copyTextWithFallback(fullUrl, '已复制完整同步链接（菜单+记录），发到另一端打开或粘贴即可');
+    });
+
+    el.copyMenuSyncBtn.addEventListener('click', function () {
+      const menuUrl = Storage.encodeSyncUrl(ui.state, { includeHistory: false });
+      el.syncUrlInput.value = menuUrl;
+      copyTextWithFallback(menuUrl, '已复制三餐菜单链接（不含选饭记录）');
+    });
+
+    el.nativeShareSyncBtn.addEventListener('click', function () {
+      if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+        return;
+      }
+      const fullUrl = Storage.encodeSyncUrl(ui.state, { includeHistory: true });
+      el.syncUrlInput.value = fullUrl;
+      navigator.share({
+        title: '今天吃什么 · 菜单同步',
+        text: '打开链接即可同步三餐菜单与选饭记录',
+        url: fullUrl
+      }).catch(function () {
+        // User cancelled native share sheet
+      });
+    });
+
+    el.syncReplaceBtn.addEventListener('click', function () {
+      handlePasteSyncAction('replace');
+    });
+
+    el.syncMergeBtn.addEventListener('click', function () {
+      handlePasteSyncAction('merge');
+    });
+
+    el.copyJsonTextBtn.addEventListener('click', function () {
+      const jsonText = Storage.serializeStateJson(ui.state);
+      copyTextWithFallback(jsonText, '已复制全部 JSON 备份文本，可在另一端粘贴同步');
     });
 
     el.exportBtn.addEventListener('click', function () {
-      ui.dataMenuOpen = false;
-      el.dataPopover.hidden = true;
       const filename = Storage.exportStateToJson(ui.state);
+      setSyncModalStatus('已下载 JSON 备份文件：' + filename, 'success');
       showToast('已导出菜单备份（不含 API Key）：' + filename, 'success');
     });
 
     el.importBtn.addEventListener('click', function () {
-      ui.dataMenuOpen = false;
-      el.dataPopover.hidden = true;
       el.importFileInput.value = '';
       el.importFileInput.click();
     });
@@ -1654,23 +1849,19 @@
       }
       const reader = new FileReader();
       reader.onload = function () {
-        const res = Storage.parseImportedJson(String(reader.result || ''));
+        const res = Storage.parseSyncInput(String(reader.result || ''));
         if (!res.ok) {
+          setSyncModalStatus(res.error || '导入失败', 'error');
           showToast(res.error || '导入失败', 'error');
           return;
         }
+        closeSyncModal();
         openConfirmModal(
           '导入备份数据',
-          '确定用该备份覆盖当前的菜单与历史记录吗？建议先导出当前数据以防丢失。',
-          '确认导入',
+          '确定用该备份覆盖当前的菜单与历史记录吗？如需保留现有菜品可使用「粘贴同步 → 合并导入」。',
+          '确认覆盖导入',
           function () {
-            cancelHeroAsync();
-            closeStageDescPanel();
-            ui.state = res.state;
-            ui.editingDishId = null;
-            persistState();
-            renderAll();
-            showToast('备份导入成功', 'success');
+            applyParsedSyncAndRender(res, 'replace');
           }
         );
       };
@@ -1679,6 +1870,17 @@
       };
       reader.readAsText(file, 'utf-8');
     });
+
+    el.syncCloseBtn.addEventListener('click', closeSyncModal);
+    el.syncModalBackdrop.addEventListener('click', function (ev) {
+      if (ev.target === el.syncModalBackdrop) {
+        closeSyncModal();
+      }
+    });
+
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('hashchange', consumeIncomingLocationHash);
+    }
 
     // Hero photo actions
     el.stageRegenPhotoBtn.addEventListener('click', function () {
@@ -1844,9 +2046,7 @@
     el.copyMenuBtn.addEventListener('click', function (ev) {
       ev.stopPropagation();
       ui.copyMenuOpen = !ui.copyMenuOpen;
-      ui.dataMenuOpen = false;
       el.copyPopover.hidden = !ui.copyMenuOpen;
-      el.dataPopover.hidden = true;
     });
 
     el.restoreDefaultBtn.addEventListener('click', function () {
@@ -2126,10 +2326,6 @@
 
     // Popover outside clicks
     document.addEventListener('click', function (ev) {
-      if (ui.dataMenuOpen && !ev.target.closest('.header-menu-wrap')) {
-        ui.dataMenuOpen = false;
-        el.dataPopover.hidden = true;
-      }
       if (ui.copyMenuOpen && !ev.target.closest('.copy-menu-wrap')) {
         ui.copyMenuOpen = false;
         el.copyPopover.hidden = true;
@@ -2154,10 +2350,12 @@
           closeImageSettingsModal();
           return;
         }
-        if (ui.dataMenuOpen || ui.copyMenuOpen) {
-          ui.dataMenuOpen = false;
+        if (!el.syncModalBackdrop.hidden) {
+          closeSyncModal();
+          return;
+        }
+        if (ui.copyMenuOpen) {
           ui.copyMenuOpen = false;
-          el.dataPopover.hidden = true;
           el.copyPopover.hidden = true;
           return;
         }
@@ -2194,6 +2392,7 @@
     }
     bindEvents();
     renderAll();
+    consumeIncomingLocationHash();
 
     Images.initCache().then(function () {
       renderDishList();

@@ -41,15 +41,7 @@
 
         <button type="button" class="pill-btn pill-btn-accent" id="todayBtn" hidden>回到今天</button>
         <button type="button" class="pill-btn" id="imageSettingsBtn">✨ 生图设置</button>
-
-        <div class="header-menu-wrap">
-          <button type="button" class="pill-btn" id="dataMenuBtn" aria-haspopup="menu">备份 / 恢复</button>
-          <div class="data-popover" id="dataPopover" role="menu" hidden>
-            <button type="button" class="popover-item" id="exportBtn" role="menuitem">📤 导出 JSON 备份</button>
-            <button type="button" class="popover-item" id="importBtn" role="menuitem">📥 导入 JSON 备份</button>
-          </div>
-          <input type="file" id="importFileInput" accept=".json,application/json,text/plain" hidden>
-        </div>
+        <button type="button" class="pill-btn" id="dataMenuBtn">🔗 导入 / 分享</button>
       </div>
     </header>
 
@@ -351,6 +343,63 @@
       <div class="modal-actions modal-actions-split">
         <button type="button" class="text-btn is-danger" id="photoResetBtn">🎨 恢复默认卡通图</button>
         <button type="button" class="btn-secondary-sm" id="photoCloseBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import / Share & Cross-Device Sync Modal -->
+  <div class="modal-backdrop" id="syncModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle" hidden>
+    <div class="modal-box modal-box-wide">
+      <div class="modal-head-row">
+        <div>
+          <h3 class="modal-title" id="syncModalTitle">🔗 导入 / 分享 · 跨端同步</h3>
+          <p class="modal-subtitle" id="syncModalSummary">一键生成同步链接，在电脑与 iPhone 之间同步三餐菜单与选饭记录。</p>
+        </div>
+      </div>
+
+      <p class="photo-modal-status" id="syncModalStatus" hidden></p>
+
+      <div class="sync-block">
+        <div class="sync-block-title">1. 一键同步到手机 / 电脑</div>
+        <p class="sync-block-desc" id="syncUrlHint">复制下方同步链接发到微信或隔空投送，在另一端浏览器打开即可同步；若在 iPhone 主屏幕图标（全屏 App）中使用，复制后粘贴到下方第 2 栏即可。</p>
+        <div class="sync-url-row">
+          <input type="text" id="syncUrlInput" class="text-input sync-url-input" readonly aria-label="跨端同步链接">
+        </div>
+        <div class="sync-btn-row">
+          <button type="button" class="btn-primary-modal" id="copyFullSyncBtn">📋 复制同步链接（菜单+记录）</button>
+          <button type="button" class="btn-secondary-sm" id="copyMenuSyncBtn">📋 仅复制菜单链接</button>
+          <button type="button" class="btn-secondary-sm" id="nativeShareSyncBtn" hidden>📤 系统分享</button>
+        </div>
+      </div>
+
+      <div class="sync-block">
+        <div class="sync-block-title">2. 粘贴同步链接或 JSON 导入</div>
+        <textarea
+          id="syncPasteInput"
+          class="desc-textarea sync-paste-textarea"
+          rows="3"
+          placeholder="在此粘贴另一端复制的同步链接（https://...#sync=...）或 JSON 备份文本…"
+        ></textarea>
+        <div class="sync-paste-actions">
+          <button type="button" class="btn-primary-modal" id="syncReplaceBtn">覆盖同步（推荐，与另一端一致）</button>
+          <button type="button" class="btn-secondary-sm" id="syncMergeBtn">合并导入（保留本机已有菜品）</button>
+        </div>
+      </div>
+
+      <div class="sync-block sync-block-compact">
+        <div class="sync-block-title">3. JSON 备份导入 / 导出</div>
+        <div class="sync-btn-row">
+          <button type="button" class="btn-secondary-sm" id="copyJsonTextBtn">📄 复制 JSON 文本</button>
+          <button type="button" class="btn-secondary-sm" id="exportBtn">📤 下载 JSON 文件</button>
+          <button type="button" class="btn-secondary-sm" id="importBtn">📥 选择 JSON 文件</button>
+        </div>
+        <input type="file" id="importFileInput" accept=".json,application/json,text/plain" hidden>
+      </div>
+
+      <p class="cd-sync-hint">🔒 同步链接与备份仅含菜单、冷却设置、外观描述与选饭记录，绝不包含任何 API Key。</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-sm" id="syncCloseBtn">关闭</button>
       </div>
     </div>
   </div>

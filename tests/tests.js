@@ -551,6 +551,75 @@
     assertEqual(Images.sanitizeImageSettings({ promptBeforeGenerate: true }).promptBeforeGenerate, true);
   });
 
+  // 18. Cross-device #sync=... URL codec round-trip (full & menu-only, WeChat text wrapper, key isolation)
+  runTest('18. Cross-device #sync=... URL round-trip preserves menus, custom cooldowns, descriptions, and lock counts', function () {
+    let state = Core.createEmptyState();
+    state = Core.addDishes(state, 'breakfast', '煎饼果子', 0, '金黄酥脆加薄脆和生菜').state;
+    state = Core.addDishes(state, 'lunch', '螺蛳粉', 7, '红油汤底配炸腐竹酸笋').state;
+    state = Core.addDishes(state, 'lunch', '番茄炒蛋盖饭', 3).state;
+    state = Core.addDishes(state, 'dinner', '寿喜锅', 5).state;
+
+    // 1st pick + 1st change -> pickCount = 2 (locked)
+    state = Core.recordMealSelection(state, '2026-12-29', 'lunch', '番茄炒蛋盖饭').state;
+    state = Core.recordMealSelection(state, '2026-12-29', 'lunch', '螺蛳粉').state;
+
+    const fakeLoc = { protocol: 'https:', origin: 'https://meal-picker.pages.dev', pathname: '/' };
+    const fullUrl = Storage.encodeSyncUrl(state, { includeHistory: true }, fakeLoc);
+    assert(fullUrl.indexOf('https://meal-picker.pages.dev/#sync=') === 0, 'Must build clean #sync= URL');
+    assert(fullUrl.indexOf('geminiApiKey') === -1, 'Sync URL must never leak API keys');
+
+    // Should parse even when surrounded by extra chat text
+    const chatWrapped = '这是我的选饭同步链接：' + fullUrl + ' 点开或粘贴就能同步！';
+    const parsedFull = Storage.parseSyncInput(chatWrapped);
+    assertEqual(parsedFull.ok, true);
+    assertEqual(parsedFull.mode, 'full');
+    assertEqual(parsedFull.dishCount, 4);
+    assertEqual(parsedFull.historyCount, 1);
+    assertEqual(parsedFull.state.dishes.breakfast[0].cooldownDays, 0);
+    assertEqual(parsedFull.state.dishes.breakfast[0].description, '金黄酥脆加薄脆和生菜');
+    assertEqual(parsedFull.state.dishes.lunch[0].cooldownDays, 7);
+    assertEqual(parsedFull.state.history[0].dishName, '螺蛳粉');
+    assertEqual(parsedFull.state.history[0].pickCount, 2, 'Locked pickCount=2 must survive sync');
+
+    // Menu-only mode excludes history
+    const menuUrl = Storage.encodeSyncUrl(state, { includeHistory: false }, fakeLoc);
+    const parsedMenu = Storage.parseSyncInput(menuUrl);
+    assertEqual(parsedMenu.ok, true);
+    assertEqual(parsedMenu.mode, 'menu');
+    assertEqual(parsedMenu.dishCount, 4);
+    assertEqual(parsedMenu.historyCount, 0);
+  });
+
+  // 19. applySyncState replace vs merge strategies & untouched default state detection
+  runTest('19. applySyncState supports replace, menu-only replace (keeping local history), and non-destructive merge', function () {
+    const defState = Core.createDefaultState();
+    assertEqual(Storage.isUntouchedDefaultState(defState), true);
+
+    let phoneState = Core.createEmptyState();
+    phoneState = Core.addDishes(phoneState, 'lunch', '猪脚饭', 3).state;
+    phoneState = Core.recordMealSelection(phoneState, '2026-12-29', 'breakfast', '豆浆油条').state;
+    assertEqual(Storage.isUntouchedDefaultState(phoneState), false);
+
+    let pcState = Core.createEmptyState();
+    pcState = Core.addDishes(pcState, 'lunch', '猪脚饭', 3, '软糯酱香猪脚配卤蛋青菜').state;
+    pcState = Core.addDishes(pcState, 'lunch', '兰州牛肉面', 5).state;
+    pcState = Core.recordMealSelection(pcState, '2026-12-29', 'lunch', '兰州牛肉面').state;
+
+    // Merge strategy keeps phone breakfast record +猪脚饭, enriches description, and adds PC's 兰州牛肉面 + lunch record
+    const fullSyncParsed = Storage.parseSyncInput(Storage.encodeSyncUrl(pcState, { includeHistory: true }));
+    const merged = Storage.applySyncState(phoneState, fullSyncParsed, 'merge');
+    assertEqual(merged.dishes.lunch.length, 2);
+    assertEqual(merged.dishes.lunch[0].description, '软糯酱香猪脚配卤蛋青菜', 'Merge should enrich empty description');
+    assertEqual(merged.history.length, 2, 'Merge should keep non-conflicting meal slots from both devices');
+
+    // Menu-only replace updates menus to PC's menus while preserving phone's breakfast history
+    const menuSyncParsed = Storage.parseSyncInput(Storage.encodeSyncUrl(pcState, { includeHistory: false }));
+    const menuReplaced = Storage.applySyncState(phoneState, menuSyncParsed, 'replace');
+    assertEqual(menuReplaced.dishes.lunch.length, 2);
+    assertEqual(menuReplaced.history.length, 1);
+    assertEqual(menuReplaced.history[0].dishName, '豆浆油条');
+  });
+
   function renderResults() {
     const summaryEl = document.getElementById('summary');
     const listEl = document.getElementById('testList');

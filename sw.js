@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meal-picker-shell-v1';
+const CACHE_NAME = 'meal-picker-shell-v2';
 
 const PRECACHE_ASSETS = [
   './',
